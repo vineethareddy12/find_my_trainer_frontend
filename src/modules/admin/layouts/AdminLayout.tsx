@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  BarChart3,
   Bell,
   BookOpen,
   Building2,
@@ -10,6 +11,7 @@ import {
   Layers,
   LayoutDashboard,
   Settings,
+  Star,
   Users,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -28,6 +30,8 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: 'Bookings Management', to: '/admin/bookings', icon: <CalendarCheck className="h-4 w-4" />, section: 'Operations' },
   { label: 'Corporate Training', to: '/admin/corporate', icon: <Building2 className="h-4 w-4" />, section: 'Operations' },
   { label: 'Applicants', to: '/admin/applicants', icon: <Users className="h-4 w-4" />, section: 'Operations' },
+  { label: 'Reviews Moderation', to: '/admin/reviews', icon: <Star className="h-4 w-4" />, section: 'Operations' },
+  { label: 'Reports & Analytics', to: '/admin/reports', icon: <BarChart3 className="h-4 w-4" />, section: 'Operations' },
   { label: 'Skills & Categories', to: '/admin/skills', icon: <Layers className="h-4 w-4" />, section: 'Catalog' },
   { label: 'Notifications', to: '/admin/notifications', icon: <Bell className="h-4 w-4" />, section: 'Governance' },
   { label: 'Settings & RBAC', to: '/admin/settings', icon: <Settings className="h-4 w-4" />, section: 'Governance' },

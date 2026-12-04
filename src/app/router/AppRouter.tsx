@@ -6,6 +6,9 @@ import { AdminBookingsPage } from '../../modules/admin/bookings/AdminBookingsPag
 import { AdminCorporatePage } from '../../modules/admin/corporate/AdminCorporatePage';
 import { AdminDashboardPage } from '../../modules/admin/dashboard/AdminDashboardPage';
 import { AdminLayout } from '../../modules/admin/layouts/AdminLayout';
+import { AdminNotificationsPage } from '../../modules/admin/notifications/AdminNotificationsPage';
+import { AdminReportsPage } from '../../modules/admin/reports/AdminReportsPage';
+import { AdminReviewsPage } from '../../modules/admin/reviews/AdminReviewsPage';
 import { AdminSettingsPage } from '../../modules/admin/settings/AdminSettingsPage';
 import { AdminSkillsPage } from '../../modules/admin/skills/AdminSkillsPage';
 import { AdminTrainerDetailPage } from '../../modules/admin/trainers/AdminTrainerDetailPage';
@@ -14,6 +17,7 @@ import { AdminTrainingPage } from '../../modules/admin/training/AdminTrainingPag
 import { ApplicantBookingsPage } from '../../modules/applicant/bookings/ApplicantBookingsPage';
 import { ApplicantCorporatePage } from '../../modules/applicant/corporate/ApplicantCorporatePage';
 import { ApplicantDashboardPage } from '../../modules/applicant/dashboard/ApplicantDashboardPage';
+import { ApplicantReviewsPage } from '../../modules/applicant/reviews/ApplicantReviewsPage';
 import { HomePage } from '../../modules/applicant/home/HomePage';
 import { ApplicantLayout } from '../../modules/applicant/layouts/ApplicantLayout';
 import { ApplicantProfilePage } from '../../modules/applicant/profile/ApplicantProfilePage';
@@ -81,8 +85,10 @@ export const AppRouter: React.FC = () => {
               <Route path="bookings" element={<AdminBookingsPage />} />
               <Route path="corporate" element={<AdminCorporatePage />} />
               <Route path="applicants" element={<AdminApplicantsPage />} />
+              <Route path="reviews" element={<AdminReviewsPage />} />
+              <Route path="reports" element={<AdminReportsPage />} />
               <Route path="skills" element={<AdminSkillsPage />} />
-              <Route path="notifications" element={<NotificationsPage />} />
+              <Route path="notifications" element={<AdminNotificationsPage />} />
               <Route path="settings" element={<AdminSettingsPage />} />
             </Route>
           </Route>
@@ -114,6 +120,7 @@ export const AppRouter: React.FC = () => {
               <Route path="trainers/:id" element={<TrainerPublicDetailPage inPortal />} />
               <Route path="bookings" element={<ApplicantBookingsPage />} />
               <Route path="corporate" element={<ApplicantCorporatePage />} />
+              <Route path="reviews" element={<ApplicantReviewsPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="profile" element={<ApplicantProfilePage />} />
               <Route path="settings" element={<AccountSettingsPage />} />
