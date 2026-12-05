@@ -71,25 +71,35 @@ export const TrainerDashboardPage: React.FC = () => {
         <>
           {/* Account Approval Gate Notice */}
           {data && data.accountStatus !== 'APPROVED' && (
-            <div className="rounded-card border border-[#FDE68A] bg-[#FEF3C7]/60 p-4 sm:p-5 flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 text-[#B45309] shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <p className="text-sm font-semibold text-[#92400E]">
-                  Account Status: {data.accountStatus.replace(/_/g, ' ')}
-                </p>
-                <p className="text-xs text-[#78350F] leading-relaxed">
-                  {data.accountStatus === 'PENDING_APPROVAL'
-                    ? 'Your registration is under Admin review. Once approved, full profile, skill, and demo upload actions will be unlocked.'
-                    : data.accountStatus === 'MORE_INFO_REQUIRED'
-                      ? 'Admin requested additional information. Please update your profile & documents in My Profile.'
-                      : 'Your trainer account is currently not active for onboarding.'}
-                </p>
-                {data.accountReviewNotes && (
-                  <p className="text-xs font-medium text-[#92400E] pt-1">
-                    Admin remarks: {data.accountReviewNotes}
+            <div className="rounded-card border border-[#FDE68A] bg-[#FEF3C7]/60 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="h-5 w-5 text-[#B45309] shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-[#92400E]">
+                    Account Status: {data.accountStatus.replace(/_/g, ' ')}
                   </p>
-                )}
+                  <p className="text-xs text-[#78350F] leading-relaxed">
+                    {data.accountStatus === 'PENDING_APPROVAL'
+                      ? 'You can complete My Profile (bio, photo, work experience, certifications, and documents) right now while Admin reviews your account. Skills, Demo Videos, Offerings, Availability, and Bookings remain disabled and will unlock automatically after Admin approval.'
+                      : data.accountStatus === 'MORE_INFO_REQUIRED'
+                        ? 'Admin requested additional information. Please update your profile, experience, certifications & documents in My Profile. Remaining sections unlock once approved.'
+                        : 'Your trainer account is currently not active for onboarding.'}
+                  </p>
+                  {data.accountReviewNotes && (
+                    <p className="text-xs font-medium text-[#92400E] pt-1">
+                      Admin remarks: {data.accountReviewNotes}
+                    </p>
+                  )}
+                </div>
               </div>
+              {(data.accountStatus === 'PENDING_APPROVAL' ||
+                data.accountStatus === 'MORE_INFO_REQUIRED') && (
+                <Link to="/trainer/profile" className="shrink-0 w-full sm:w-auto">
+                  <Button size="sm" className="w-full sm:w-auto">
+                    Complete Profile Now
+                  </Button>
+                </Link>
+              )}
             </div>
           )}
 
@@ -185,16 +195,19 @@ export const TrainerDashboardPage: React.FC = () => {
                   to: '/trainer/profile',
                   label: '1. Profile & Docs',
                   done: Boolean(data?.profileDetailsComplete),
+                  locked: false,
                 },
                 {
                   to: '/trainer/skills',
                   label: '2. Add Skills',
                   done: (data?.totalSkills ?? 0) > 0,
+                  locked: data?.accountStatus !== 'APPROVED',
                 },
                 {
                   to: '/trainer/demos',
                   label: '3. Skill Demos',
                   done: (data?.approvedDemos ?? 0) > 0,
+                  locked: data?.accountStatus !== 'APPROVED',
                   sub:
                     (data?.approvedDemos ?? 0) === 0 && (data?.pendingDemos ?? 0) > 0
                       ? 'Pending review'
@@ -204,36 +217,53 @@ export const TrainerDashboardPage: React.FC = () => {
                   to: '/trainer/offerings',
                   label: '4. Modes & Offerings',
                   done: Boolean(data?.modesConfigured && (data?.activeOfferingsCount ?? 0) > 0),
+                  locked: data?.accountStatus !== 'APPROVED',
                 },
                 {
                   to: '/trainer/availability',
                   label: '5. Availability',
                   done: (data?.activeRulesCount ?? 0) > 0,
+                  locked: data?.accountStatus !== 'APPROVED',
                 },
-              ].map((step) => (
-                <Link
-                  key={step.to}
-                  to={step.to}
-                  className={`rounded-control border p-3 flex flex-col justify-between gap-2 transition-colors ${
-                    step.done
-                      ? 'border-[#BBF7D0] bg-[#DCFCE7]/40 hover:bg-[#DCFCE7]/70'
-                      : 'border-brand-border bg-brand-light/40 hover:border-brand-primary'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-brand-text">{step.label}</span>
-                    <span
-                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                        step.done
-                          ? 'bg-[#DCFCE7] text-[#15803D]'
-                          : 'bg-[#FEF3C7] text-[#B45309]'
-                      }`}
-                    >
-                      {step.done ? 'Done' : step.sub || 'Pending'}
-                    </span>
+              ].map((step) =>
+                step.locked ? (
+                  <div
+                    key={step.to}
+                    aria-disabled="true"
+                    className="rounded-control border border-brand-border bg-brand-light/30 p-3 flex flex-col justify-between gap-2 opacity-60 cursor-not-allowed"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-brand-muted">{step.label}</span>
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
+                        Locked
+                      </span>
+                    </div>
                   </div>
-                </Link>
-              ))}
+                ) : (
+                  <Link
+                    key={step.to}
+                    to={step.to}
+                    className={`rounded-control border p-3 flex flex-col justify-between gap-2 transition-colors ${
+                      step.done
+                        ? 'border-[#BBF7D0] bg-[#DCFCE7]/40 hover:bg-[#DCFCE7]/70'
+                        : 'border-brand-border bg-brand-light/40 hover:border-brand-primary'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-brand-text">{step.label}</span>
+                      <span
+                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                          step.done
+                            ? 'bg-[#DCFCE7] text-[#15803D]'
+                            : 'bg-[#FEF3C7] text-[#B45309]'
+                        }`}
+                      >
+                        {step.done ? 'Done' : step.sub || 'Pending'}
+                      </span>
+                    </div>
+                  </Link>
+                ),
+              )}
             </div>
           </div>
         </>

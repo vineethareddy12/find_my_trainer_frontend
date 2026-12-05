@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Lock, X } from 'lucide-react';
 import { Logo } from '../components/Logo';
 
 export interface NavItem {
@@ -8,6 +8,8 @@ export interface NavItem {
   to: string;
   icon: React.ReactNode;
   section?: string;
+  disabled?: boolean;
+  lockedReason?: string;
 }
 
 export interface SidebarProps {
@@ -45,21 +47,37 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {item.section}
                 </p>
               )}
-              <NavLink
-                to={item.to}
-                onClick={isMobile ? onCloseMobile : undefined}
-                title={collapsed && !isMobile ? item.label : undefined}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 min-h-[44px] px-3 py-2 rounded-control text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-brand-primary text-white'
-                      : 'text-brand-text hover:bg-brand-light hover:text-brand-primary'
-                  } ${collapsed && !isMobile ? 'justify-center px-2' : ''}`
-                }
-              >
-                <span className="shrink-0">{item.icon}</span>
-                {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
-              </NavLink>
+              {item.disabled ? (
+                <div
+                  title={item.lockedReason || 'Available after Admin account approval'}
+                  aria-disabled="true"
+                  className={`flex items-center justify-between gap-2 min-h-[44px] px-3 py-2 rounded-control text-sm font-medium text-brand-muted/70 bg-brand-light/30 cursor-not-allowed opacity-70 ${
+                    collapsed && !isMobile ? 'justify-center px-2' : ''
+                  }`}
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span className="shrink-0">{item.icon}</span>
+                    {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
+                  </span>
+                  {(!collapsed || isMobile) && <Lock className="h-3.5 w-3.5 shrink-0" />}
+                </div>
+              ) : (
+                <NavLink
+                  to={item.to}
+                  onClick={isMobile ? onCloseMobile : undefined}
+                  title={collapsed && !isMobile ? item.label : undefined}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 min-h-[44px] px-3 py-2 rounded-control text-sm font-medium transition-colors ${
+                      isActive
+                        ? 'bg-brand-primary text-white'
+                        : 'text-brand-text hover:bg-brand-light hover:text-brand-primary'
+                    } ${collapsed && !isMobile ? 'justify-center px-2' : ''}`
+                  }
+                >
+                  <span className="shrink-0">{item.icon}</span>
+                  {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
+                </NavLink>
+              )}
             </React.Fragment>
           );
         })}

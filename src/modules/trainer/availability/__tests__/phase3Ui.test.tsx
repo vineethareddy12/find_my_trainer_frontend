@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '../../../../shared/services/apiClient';
+import { TrainerDashboardPage } from '../../dashboard/TrainerDashboardPage';
 import { TrainerOfferingsPage } from '../../offerings/TrainerOfferingsPage';
 import { TrainerAvailabilityPage } from '../TrainerAvailabilityPage';
 
@@ -161,5 +162,42 @@ describe('Phase 3 Trainer Offerings & Weekly Availability UI', () => {
     });
     expect(screen.getByText(/INR 12,000/)).toBeTruthy();
     expect(screen.getByText(/2–5 seats/)).toBeTruthy();
+  });
+
+  it('allows profile completion before Admin approval while locking Skills, Demos, Offerings and Availability', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          accountStatus: 'PENDING_APPROVAL',
+          accountReviewNotes: null,
+          profileApprovalStatus: 'PENDING',
+          profileReviewNotes: null,
+          isPublished: false,
+          profileCompletionPct: 15,
+          city: 'Hyderabad',
+          primaryExpertise: 'Node.js',
+          totalSkills: 0,
+          approvedDemos: 0,
+          pendingDemos: 0,
+          rejectedDemos: 0,
+          modesConfigured: false,
+          onlineEnabled: false,
+          offlineEnabled: false,
+          activeOfferingsCount: 0,
+          activeRulesCount: 0,
+          upcomingSlotsCount: 0,
+          profileDetailsComplete: false,
+        },
+      },
+    } as never);
+
+    renderWithProviders(<TrainerDashboardPage />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Complete Profile Now/i })).toBeTruthy();
+    });
+    expect(screen.getByText('1. Profile & Docs')).toBeTruthy();
+    expect(screen.getAllByText('Locked')).toHaveLength(4);
   });
 });

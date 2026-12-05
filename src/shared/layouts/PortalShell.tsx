@@ -12,6 +12,7 @@ export interface PortalShellProps {
   notificationsPath: string;
   sidebarTopWidget?: React.ReactNode;
   headerSearchSlot?: React.ReactNode;
+  children?: React.ReactNode;
 }
 
 export const PortalShell: React.FC<PortalShellProps> = ({
@@ -21,6 +22,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
   notificationsPath,
   sidebarTopWidget,
   headerSearchSlot,
+  children,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -58,7 +60,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
           onLogout={handleLogout}
         />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto min-w-0">
-          <Outlet />
+          {children ?? <Outlet />}
         </main>
       </div>
     </div>
