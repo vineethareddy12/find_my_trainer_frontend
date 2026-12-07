@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Award,
@@ -21,9 +21,9 @@ import { NavItem } from '../../../shared/layouts/Sidebar';
 import { apiClient } from '../../../shared/services/apiClient';
 import { useAuthStore } from '../../../shared/stores/authStore';
 import { ApiSuccessResponse } from '../../../shared/types/api.types';
+import { TrainerOnboardingPopup } from '../components/TrainerOnboardingPopup';
 
 const LOCKED_BEFORE_APPROVAL_PATHS = [
-  '/trainer/skills',
   '/trainer/demos',
   '/trainer/offerings',
   '/trainer/availability',
@@ -36,6 +36,8 @@ export const TrainerLayout: React.FC = () => {
   const { pathname } = useLocation();
   const user = useAuthStore((s) => s.user);
   const canViewDashboard = !user || user.permissions.includes('trainer.dashboard.view');
+  const [onboardingModalOpen, setOnboardingModalOpen] = useState(false);
+  const [popupDismissed, setPopupDismissed] = useState(false);
 
   const summaryQuery = useQuery({
     queryKey: ['trainer', 'dashboard'],
@@ -43,21 +45,42 @@ export const TrainerLayout: React.FC = () => {
     refetchInterval: 10000,
     queryFn: async () => {
       const res = await apiClient.get<
-        ApiSuccessResponse<{ profileCompletionPct: number; accountStatus: string }>
+        ApiSuccessResponse<{
+          profileCompletionPct: number;
+          totalSkills: number;
+          accountStatus: string;
+          onboardingPopupDone: boolean;
+          expectedFee: number | null;
+          expectedCurrency: string;
+          preferredModes: string[];
+          preferredBatches: string[];
+          availableFromMonth: string | null;
+          availableToMonth: string | null;
+        }>
       >('/trainer/dashboard');
       return res.data.data;
     },
   });
 
+  useEffect(() => {
+    if (
+      summaryQuery.data &&
+      summaryQuery.data.onboardingPopupDone === false &&
+      !popupDismissed
+    ) {
+      setOnboardingModalOpen(true);
+    }
+  }, [summaryQuery.data, popupDismissed]);
+
   const pct = summaryQuery.data?.profileCompletionPct ?? 0;
   const accountStatus = summaryQuery.data?.accountStatus;
   const isAccountLocked = Boolean(accountStatus && accountStatus !== 'APPROVED');
-  const lockedReason = 'Complete your profile first — unlocks once Admin approves your account';
+  const lockedReason = 'Complete your profile & skills first — unlocks once Admin approves your account';
 
   const navItems: NavItem[] = [
     { label: 'Dashboard', to: '/trainer/dashboard', icon: <LayoutDashboard className="h-4 w-4" />, section: 'Overview', permission: 'trainer.dashboard.view' },
     { label: 'My Profile', to: '/trainer/profile', icon: <UserCircle className="h-4 w-4" />, section: 'Onboarding', permission: 'trainer.profile.view' },
-    { label: 'My Skills', to: '/trainer/skills', icon: <Award className="h-4 w-4" />, section: 'Onboarding', permission: 'trainer.skills.manage', disabled: isAccountLocked, lockedReason },
+    { label: 'My Skills', to: '/trainer/skills', icon: <Award className="h-4 w-4" />, section: 'Onboarding', permission: 'trainer.skills.manage' },
     { label: 'Demo Videos', to: '/trainer/demos', icon: <Video className="h-4 w-4" />, section: 'Onboarding', permission: 'trainer.demos.manage', disabled: isAccountLocked, lockedReason },
     { label: 'Training Offerings', to: '/trainer/offerings', icon: <BookOpen className="h-4 w-4" />, section: 'Offerings & Schedule', permission: 'trainer.offerings.manage', disabled: isAccountLocked, lockedReason },
     { label: 'Availability', to: '/trainer/availability', icon: <Calendar className="h-4 w-4" />, section: 'Offerings & Schedule', permission: 'trainer.availability.manage', disabled: isAccountLocked, lockedReason },
@@ -127,6 +150,18 @@ export const TrainerLayout: React.FC = () => {
         </div>
       ) : (
         <Outlet />
+      )}
+      {summaryQuery.data && (
+        <TrainerOnboardingPopup
+          open={onboardingModalOpen}
+          onClose={() => {
+            setOnboardingModalOpen(false);
+            setPopupDismissed(true);
+          }}
+          profileCompletionPct={pct}
+          totalSkills={summaryQuery.data.totalSkills ?? 0}
+          initialData={summaryQuery.data}
+        />
       )}
     </PortalShell>
   );
