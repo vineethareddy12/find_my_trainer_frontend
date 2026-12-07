@@ -5,6 +5,7 @@ import { AdminAvailabilityPage } from '../../modules/admin/availability/AdminAva
 import { AdminBookingsPage } from '../../modules/admin/bookings/AdminBookingsPage';
 import { AdminCorporatePage } from '../../modules/admin/corporate/AdminCorporatePage';
 import { AdminDashboardPage } from '../../modules/admin/dashboard/AdminDashboardPage';
+import { AdminInquiriesPage } from '../../modules/admin/inquiries/AdminInquiriesPage';
 import { AdminLayout } from '../../modules/admin/layouts/AdminLayout';
 import { AdminNotificationsPage } from '../../modules/admin/notifications/AdminNotificationsPage';
 import { AdminReportsPage } from '../../modules/admin/reports/AdminReportsPage';
@@ -164,6 +165,14 @@ export const AppRouter: React.FC = () => {
                 element={
                   <PermissionGuard permission="admin.bookings.view" showDenied>
                     <AdminBookingsPage />
+                  </PermissionGuard>
+                }
+              />
+              <Route
+                path="inquiries"
+                element={
+                  <PermissionGuard permission="admin.bookings.view" showDenied>
+                    <AdminInquiriesPage />
                   </PermissionGuard>
                 }
               />

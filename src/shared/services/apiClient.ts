@@ -68,9 +68,55 @@ apiClient.interceptors.response.use(
   },
 );
 
+function formatFieldName(field: string): string {
+  return field
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[._-]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .trim();
+}
+
+function extractValidationMessages(details: unknown): string[] {
+  if (!details || typeof details !== 'object') return [];
+  const d = details as Record<string, unknown>;
+  const messages: string[] = [];
+
+  if (Array.isArray(d.formErrors)) {
+    for (const msg of d.formErrors) {
+      if (typeof msg === 'string' && msg.trim()) messages.push(msg.trim());
+    }
+  }
+
+  const fieldMap =
+    d.fieldErrors && typeof d.fieldErrors === 'object'
+      ? (d.fieldErrors as Record<string, unknown>)
+      : d;
+
+  for (const [field, errs] of Object.entries(fieldMap)) {
+    if (field === 'formErrors' || !Array.isArray(errs)) continue;
+    for (const msg of errs) {
+      if (typeof msg !== 'string' || !msg.trim()) continue;
+      const clean = msg.trim();
+      const isGeneric = /^(required|invalid|expected .+)$/i.test(clean);
+      messages.push(
+        isGeneric && field !== 'body' && field !== 'query' && field !== 'params'
+          ? `${formatFieldName(field)}: ${clean}`
+          : clean,
+      );
+    }
+  }
+
+  return Array.from(new Set(messages));
+}
+
 export function getApiErrorMessage(error: unknown, fallback = 'Something went wrong'): string {
   if (axios.isAxiosError<ApiErrorResponse>(error)) {
-    return error.response?.data?.message || error.message || fallback;
+    const data = error.response?.data;
+    const detailMessages = extractValidationMessages(data?.details);
+    if (detailMessages.length > 0) {
+      return detailMessages.slice(0, 3).join(' • ');
+    }
+    return data?.message || error.message || fallback;
   }
   if (error instanceof Error) {
     return error.message;

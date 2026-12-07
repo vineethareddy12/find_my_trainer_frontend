@@ -241,4 +241,23 @@ export const publicApi = {
     const res = await apiClient.post<ApiSuccessResponse<{ id: string }>>('/public/contact', payload);
     return res.data;
   },
+
+  async submitTrainerInquiry(payload: {
+    name: string;
+    email: string;
+    phone: string;
+    trainerProfileId?: string;
+    trainerName?: string;
+    skillName?: string;
+    offeringTitle?: string;
+    preferredMode?: string;
+    preferredDate?: string;
+    message?: string;
+  }) {
+    const res = await apiClient.post<ApiSuccessResponse<{ id: string; trainerName: string | null }>>(
+      '/public/trainer-inquiry',
+      payload,
+    );
+    return res.data;
+  },
 };

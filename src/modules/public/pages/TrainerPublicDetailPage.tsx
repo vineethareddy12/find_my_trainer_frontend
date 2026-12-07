@@ -65,6 +65,16 @@ export const TrainerPublicDetailPage: React.FC<TrainerPublicDetailPageProps> = (
   const [applicantNotes, setApplicantNotes] = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  // Public Website Lead-Capture Inquiry State (when !user)
+  const [leadName, setLeadName] = useState('');
+  const [leadEmail, setLeadEmail] = useState('');
+  const [leadPhone, setLeadPhone] = useState('');
+  const [leadSkillName, setLeadSkillName] = useState('');
+  const [leadMode, setLeadMode] = useState('ONLINE');
+  const [leadDate, setLeadDate] = useState('');
+  const [leadMessage, setLeadMessage] = useState('');
+  const [leadSubmitted, setLeadSubmitted] = useState(false);
+
   const { data: trainer, isLoading, isError, refetch } = useQuery({
     queryKey: ['public-trainer-detail', id],
     queryFn: () => publicApi.getTrainerDetail(id),
@@ -91,6 +101,7 @@ export const TrainerPublicDetailPage: React.FC<TrainerPublicDetailPageProps> = (
 
   const handleOpenBooking = (offering?: PublicOfferingItem) => {
     setSubmitError(null);
+    setLeadSubmitted(false);
     if (offering) {
       setSelectedOffering(offering);
       setOfferingId(offering.id);
@@ -98,8 +109,11 @@ export const TrainerPublicDetailPage: React.FC<TrainerPublicDetailPageProps> = (
       setTrainingMode(offering.trainingMode);
       setTrainingType(offering.trainingType);
       setLearnersCount(offering.minBatchSize || 1);
+      setLeadSkillName(offering.skillName);
+      setLeadMode(offering.trainingMode);
     } else if (trainer?.skills[0] && !trainerSkillId) {
       setTrainerSkillId(trainer.skills[0].id);
+      setLeadSkillName(trainer.skills[0].name);
     }
     setBookingModalOpen(true);
   };
@@ -139,6 +153,32 @@ export const TrainerPublicDetailPage: React.FC<TrainerPublicDetailPageProps> = (
     },
     onError: (err) => {
       setSubmitError(getApiErrorMessage(err, 'Could not submit booking request.'));
+    },
+  });
+
+  const submitPublicInquiryMutation = useMutation({
+    mutationFn: () =>
+      publicApi.submitTrainerInquiry({
+        name: leadName.trim(),
+        email: leadEmail.trim(),
+        phone: leadPhone.trim(),
+        trainerProfileId: trainer?.id,
+        trainerName: trainer?.fullName,
+        skillName:
+          leadSkillName.trim() ||
+          trainer?.skills.find((s) => s.id === trainerSkillId)?.name ||
+          trainer?.skills[0]?.name,
+        offeringTitle: selectedOffering?.title,
+        preferredMode: leadMode || undefined,
+        preferredDate: leadDate || undefined,
+        message: leadMessage.trim() || undefined,
+      }),
+    onSuccess: () => {
+      setSubmitError(null);
+      setLeadSubmitted(true);
+    },
+    onError: (err) => {
+      setSubmitError(getApiErrorMessage(err, 'Could not submit your booking inquiry.'));
     },
   });
 
@@ -466,12 +506,18 @@ export const TrainerPublicDetailPage: React.FC<TrainerPublicDetailPageProps> = (
         </div>
       </section>
 
-      {/* Phase 5 Centralized Booking Request Modal */}
+      {/* Phase 5 Centralized Booking Request / Public Lead Inquiry Modal */}
       <Modal
         open={bookingModalOpen}
         onClose={() => setBookingModalOpen(false)}
         maxWidth="md"
-        title={canApplicantBook ? `Request Booking — ${trainer.fullName}` : 'Sign In to Request Booking'}
+        title={
+          !user
+            ? `Book ${trainer.fullName} — Share Your Contact Details`
+            : canApplicantBook
+              ? `Request Booking — ${trainer.fullName}`
+              : 'Booking Inquiry'
+        }
         subtitle={
           selectedOffering
             ? `${selectedOffering.title} • ${selectedOffering.price !== null ? formatCurrency(selectedOffering.price, selectedOffering.currency) : 'Session fee quoted by Admin'}`
@@ -479,19 +525,26 @@ export const TrainerPublicDetailPage: React.FC<TrainerPublicDetailPageProps> = (
         }
         footer={
           !user ? (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => navigate(`/register?redirect=${encodeURIComponent(redirectTarget)}`)}
-              >
-                Register Account
-              </Button>
-              <Button
-                onClick={() => navigate(`/login?redirect=${encodeURIComponent(redirectTarget)}`)}
-              >
-                Sign In to Continue
-              </Button>
-            </>
+            leadSubmitted ? (
+              <Button onClick={() => setBookingModalOpen(false)}>Done</Button>
+            ) : (
+              <>
+                <Button variant="outline" onClick={() => setBookingModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  loading={submitPublicInquiryMutation.isPending}
+                  disabled={
+                    leadName.trim().length < 2 ||
+                    !leadEmail.trim().includes('@') ||
+                    leadPhone.trim().length < 6
+                  }
+                  onClick={() => submitPublicInquiryMutation.mutate()}
+                >
+                  Submit Booking Inquiry
+                </Button>
+              </>
+            )
           ) : !canApplicantBook ? (
             <Button variant="outline" onClick={() => setBookingModalOpen(false)}>Close</Button>
           ) : (
@@ -511,15 +564,118 @@ export const TrainerPublicDetailPage: React.FC<TrainerPublicDetailPageProps> = (
         }
       >
         {!user ? (
-          <div className="space-y-3 text-sm text-brand-text">
-            <p>
-              Please sign in or register as an <strong>Applicant</strong> to submit a booking
-              request for <strong>{trainer.fullName}</strong>.
-            </p>
-            <p className="text-xs text-brand-muted">
-              You will be returned directly to this booking form immediately after signing in.
-            </p>
-          </div>
+          leadSubmitted ? (
+            <div className="rounded-[8px] border border-green-200 bg-green-50 p-5 text-center space-y-2.5">
+              <p className="text-base font-semibold text-green-900">
+                Booking Inquiry Received!
+              </p>
+              <p className="text-sm text-green-800">
+                Thank you, <strong>{leadName}</strong>. Our coordination team has received your
+                request for <strong>{trainer.fullName}</strong> and will contact you shortly on{' '}
+                <strong>{leadPhone}</strong> / <strong>{leadEmail}</strong>.
+              </p>
+              <p className="text-xs text-green-700 pt-1">
+                Want to track live bookings in your portal?{' '}
+                <Link
+                  to={`/login?redirect=${encodeURIComponent(redirectTarget)}`}
+                  className="font-semibold underline"
+                >
+                  Sign In
+                </Link>
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="rounded-[8px] border border-brand-border bg-brand-light px-3.5 py-2.5 text-xs text-brand-text flex items-start gap-2">
+                <Info className="h-4 w-4 text-brand-primary shrink-0 mt-0.5" />
+                <span>
+                  Enter your name, email, and phone number below. Our Admin team will reach out
+                  to confirm schedule, pricing, and trainer availability.
+                </span>
+              </div>
+
+              {submitError && (
+                <div className="rounded-[8px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
+                  {submitError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input
+                  label="Full Name *"
+                  required
+                  placeholder="Enter your full name"
+                  value={leadName}
+                  onChange={(e) => setLeadName(e.target.value)}
+                />
+                <Input
+                  label="Phone Number *"
+                  required
+                  type="tel"
+                  placeholder="e.g., +91 98765 43210"
+                  value={leadPhone}
+                  onChange={(e) => setLeadPhone(e.target.value)}
+                />
+              </div>
+
+              <Input
+                label="Email Address *"
+                required
+                type="email"
+                placeholder="you@example.com"
+                value={leadEmail}
+                onChange={(e) => setLeadEmail(e.target.value)}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-brand-text mb-1">
+                    Skill / Topic
+                  </label>
+                  <select
+                    value={leadSkillName || trainer.skills[0]?.name || ''}
+                    onChange={(e) => setLeadSkillName(e.target.value)}
+                    className="w-full h-10 px-3 text-sm rounded-[8px] border border-brand-border bg-white text-brand-text"
+                  >
+                    {trainer.skills.map((s) => (
+                      <option key={s.id} value={s.name}>
+                        {s.name}
+                      </option>
+                    ))}
+                    {trainer.skills.length === 0 && <option value="General">General Training</option>}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-brand-text mb-1">
+                    Preferred Mode
+                  </label>
+                  <select
+                    value={leadMode}
+                    onChange={(e) => setLeadMode(e.target.value)}
+                    className="w-full h-10 px-3 text-sm rounded-[8px] border border-brand-border bg-white text-brand-text"
+                  >
+                    <option value="ONLINE">Online</option>
+                    <option value="OFFLINE">Offline / Classroom</option>
+                    <option value="FLEXIBLE">Flexible</option>
+                  </select>
+                </div>
+                <Input
+                  label="Preferred Start Date"
+                  type="date"
+                  value={leadDate}
+                  onChange={(e) => setLeadDate(e.target.value)}
+                />
+              </div>
+
+              <Textarea
+                label="Training Requirements / Notes (Optional)"
+                rows={2}
+                placeholder="Share your goals, team size, or preferred time slots..."
+                value={leadMessage}
+                onChange={(e) => setLeadMessage(e.target.value)}
+              />
+            </div>
+          )
         ) : !canApplicantBook ? (
           <div className="rounded-[8px] border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
             Booking requests are submitted using an <strong>Applicant</strong> account. Signed-in
