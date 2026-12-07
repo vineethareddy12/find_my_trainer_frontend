@@ -82,7 +82,7 @@ export const AdminApplicantsPage: React.FC = () => {
       header: 'Type',
       render: (row) => (
         <Badge variant={row.applicantType === 'CORPORATE' ? 'brand' : 'neutral'}>
-          {row.applicantType === 'CORPORATE' ? 'Corporate' : 'Student'}
+          {row.applicantType === 'CORPORATE' ? 'Corporate' : 'Individual'}
         </Badge>
       ),
     },
@@ -114,7 +114,7 @@ export const AdminApplicantsPage: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         title="Applicant Management"
-        description="Inspect registered student & corporate applicants, monitor profile completeness, and govern account access."
+        description="Inspect registered individual & corporate applicants, monitor profile completeness, and govern account access."
         breadcrumbs={[{ label: 'Admin', to: '/admin/dashboard' }, { label: 'Applicants' }]}
       />
 
@@ -126,7 +126,7 @@ export const AdminApplicantsPage: React.FC = () => {
         }}
         items={[
           { value: 'ALL', label: 'All Applicants', count: data?.meta.total },
-          { value: 'STUDENT', label: 'Students' },
+          { value: 'INDIVIDUAL', label: 'Individual' },
           { value: 'CORPORATE', label: 'Corporate' },
         ]}
       />

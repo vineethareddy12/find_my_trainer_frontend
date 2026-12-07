@@ -187,6 +187,54 @@ export const TrainerOfferingsPage: React.FC = () => {
     },
   });
 
+  const platformConfigQuery = useQuery({
+    queryKey: ['trainer', 'training-config'],
+    refetchInterval: 15000,
+    queryFn: async () => {
+      const res = await apiClient.get<
+        ApiSuccessResponse<{
+          supportedModes?: string[];
+          defaultPlatforms?: string[];
+          defaultTimeZone?: string;
+          supportedCurrencies?: string[];
+          minOfferingPrice?: number;
+          batchPresets?: Record<string, { label?: string; min: number; max: number; editable: boolean }>;
+          pricingNote?: string;
+        }>
+      >('/trainer/training-config');
+      const d = res.data?.data;
+      return d && !Array.isArray(d) ? d : null;
+    },
+  });
+
+  const adminPlatformOptions = useMemo(() => {
+    const custom = platformConfigQuery.data?.defaultPlatforms ?? [];
+    if (custom.length === 0) return PLATFORM_OPTIONS;
+    return custom.map((p) => ({ label: p, value: p }));
+  }, [platformConfigQuery.data]);
+
+  const adminCurrencyOptions = useMemo(() => {
+    const custom = platformConfigQuery.data?.supportedCurrencies ?? [];
+    if (custom.length === 0) {
+      return [
+        { label: 'INR', value: 'INR' },
+        { label: 'USD', value: 'USD' },
+        { label: 'EUR', value: 'EUR' },
+      ];
+    }
+    return custom.map((c) => ({ label: c, value: c }));
+  }, [platformConfigQuery.data]);
+
+  const effectivePresets = useMemo(() => {
+    const configured = platformConfigQuery.data?.batchPresets ?? {};
+    return {
+      ONE_TO_ONE: configured.ONE_TO_ONE ?? { label: 'One-to-One (1 seat)', min: 1, max: 1, editable: false },
+      SMALL_BATCH: configured.SMALL_BATCH ?? { label: 'Small Batch (2–5)', min: 2, max: 5, editable: true },
+      GROUP: configured.GROUP ?? { label: 'Group Batch', min: 6, max: 20, editable: true },
+      CORPORATE: configured.CORPORATE ?? { label: 'Corporate', min: 5, max: 30, editable: true },
+    };
+  }, [platformConfigQuery.data]);
+
   const [hasUnsavedModes, setHasUnsavedModes] = useState(false);
   const hasUnsavedModesRef = useRef(false);
   const [modeForm, setModeForm] = useState<{
@@ -483,7 +531,7 @@ export const TrainerOfferingsPage: React.FC = () => {
                   <MultiSelect
                     label="Supported Meeting Platforms"
                     creatable
-                    options={PLATFORM_OPTIONS}
+                    options={adminPlatformOptions}
                     value={modeForm.onlinePlatforms}
                     onChange={(vals) => updateModeField((prev) => ({ ...prev, onlinePlatforms: vals }))}
                     placeholder="Select or type Zoom, Meet, Teams..."
@@ -821,10 +869,21 @@ export const TrainerOfferingsPage: React.FC = () => {
             <Select
               label="Training Mode"
               required
-              options={[
-                { label: 'Online', value: 'ONLINE' },
-                { label: 'Offline / Classroom', value: 'OFFLINE' },
-              ]}
+              options={
+                (platformConfigQuery.data?.supportedModes ?? []).some((m) => m === 'OFFLINE') ||
+                (platformConfigQuery.data?.supportedModes ?? []).length === 0
+                  ? [
+                      ...((platformConfigQuery.data?.supportedModes ?? []).length === 0 ||
+                      (platformConfigQuery.data?.supportedModes ?? []).includes('ONLINE')
+                        ? [{ label: 'Online', value: 'ONLINE' }]
+                        : []),
+                      ...((platformConfigQuery.data?.supportedModes ?? []).length === 0 ||
+                      (platformConfigQuery.data?.supportedModes ?? []).includes('OFFLINE')
+                        ? [{ label: 'Offline / Classroom', value: 'OFFLINE' }]
+                        : []),
+                    ]
+                  : [{ label: 'Online', value: 'ONLINE' }]
+              }
               value={trainingMode}
               onChange={(e) => setTrainingMode(e.target.value as 'ONLINE' | 'OFFLINE')}
             />
@@ -832,18 +891,18 @@ export const TrainerOfferingsPage: React.FC = () => {
               label="Training Format"
               required
               options={[
-                { label: 'One-to-One (1 seat)', value: 'ONE_TO_ONE' },
-                { label: 'Small Batch (2–5)', value: 'SMALL_BATCH' },
-                { label: 'Group Batch', value: 'GROUP' },
-                { label: 'Corporate', value: 'CORPORATE' },
+                { label: effectivePresets.ONE_TO_ONE.label || 'One-to-One', value: 'ONE_TO_ONE' },
+                { label: effectivePresets.SMALL_BATCH.label || 'Small Batch', value: 'SMALL_BATCH' },
+                { label: effectivePresets.GROUP.label || 'Group Batch', value: 'GROUP' },
+                { label: effectivePresets.CORPORATE.label || 'Corporate', value: 'CORPORATE' },
               ]}
               value={trainingType}
               onChange={(e) => {
                 const nextType = e.target.value as TrainingOfferingRow['trainingType'];
                 setTrainingType(nextType);
-                const preset = PRESET_CAPACITIES[nextType];
-                setMinBatchSize(preset.min);
-                setMaxBatchSize(preset.max);
+                const preset = effectivePresets[nextType] ?? PRESET_CAPACITIES[nextType];
+                setMinBatchSize(String(preset.min));
+                setMaxBatchSize(String(preset.max));
               }}
             />
           </div>
@@ -869,7 +928,7 @@ export const TrainerOfferingsPage: React.FC = () => {
               type="number"
               required
               min={1}
-              disabled={trainingType === 'ONE_TO_ONE'}
+              disabled={!effectivePresets[trainingType]?.editable}
               value={minBatchSize}
               onChange={(e) => setMinBatchSize(e.target.value)}
             />
@@ -878,7 +937,7 @@ export const TrainerOfferingsPage: React.FC = () => {
               type="number"
               required
               min={1}
-              disabled={trainingType === 'ONE_TO_ONE'}
+              disabled={!effectivePresets[trainingType]?.editable}
               value={maxBatchSize}
               onChange={(e) => setMaxBatchSize(e.target.value)}
             />
@@ -919,11 +978,7 @@ export const TrainerOfferingsPage: React.FC = () => {
               <div className="col-span-1">
                 <Select
                   label="Currency"
-                  options={[
-                    { label: 'INR', value: 'INR' },
-                    { label: 'USD', value: 'USD' },
-                    { label: 'EUR', value: 'EUR' },
-                  ]}
+                  options={adminCurrencyOptions}
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
                 />
@@ -931,7 +986,10 @@ export const TrainerOfferingsPage: React.FC = () => {
               <div className="col-span-2">
                 <Input
                   label="Expected Payout / Ref Rate"
-                  helperText="Admin decides final session fee for learners."
+                  helperText={
+                    platformConfigQuery.data?.pricingNote ||
+                    'Admin decides final session fee for learners.'
+                  }
                   type="number"
                   required
                   min={0}

@@ -1,3 +1,4 @@
+export * from './ActiveSessionsCard';
 export * from './Avatar';
 export * from './Badge';
 export * from './BookingCard';

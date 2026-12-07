@@ -128,31 +128,35 @@ export const TrainerDashboardPage: React.FC = () => {
             </div>
           </div>
 
-          {/* KPI Cards (Live Phase 2 + Phase 3 Data) */}
+          {/* KPI Cards (Live Phase 2 + Phase 3 Data — clickable to jump to each setup section) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <StatCard
               title="Account Status"
               value={data?.accountStatus.replace(/_/g, ' ') ?? 'PENDING'}
-              subtitle={`Profile: ${data?.profileApprovalStatus ?? 'PENDING'}`}
+              subtitle={`Profile verification: ${data?.profileApprovalStatus ?? 'PENDING'}`}
               icon={<ShieldCheck className="h-5 w-5" />}
+              to="/trainer/profile"
             />
             <StatCard
-              title="Total Skills"
+              title="My Teaching Skills"
               value={data?.totalSkills ?? 0}
-              subtitle="Advertised technologies"
+              subtitle={data?.accountStatus === 'APPROVED' ? 'Manage advertised technologies' : 'Unlocks after Stage-1 approval'}
               icon={<Award className="h-5 w-5" />}
+              to={data?.accountStatus === 'APPROVED' ? '/trainer/skills' : '/trainer/profile'}
             />
             <StatCard
-              title="Demo Videos"
+              title="Approved Demos"
               value={data?.approvedDemos ?? 0}
               subtitle={`${data?.pendingDemos ?? 0} pending • ${data?.rejectedDemos ?? 0} rejected`}
               icon={<Video className="h-5 w-5" />}
+              to={data?.accountStatus === 'APPROVED' ? '/trainer/demos' : '/trainer/profile'}
             />
             <StatCard
-              title="Public Listing"
+              title="Marketplace Visibility"
               value={data?.isPublished ? 'Live' : 'Hidden'}
-              subtitle="Controlled by Admin after verification"
+              subtitle="Published by Admin after verification"
               icon={<CheckCircle2 className="h-5 w-5" />}
+              to="/trainer/profile"
             />
             <StatCard
               title="Delivery Modes"
@@ -165,24 +169,28 @@ export const TrainerDashboardPage: React.FC = () => {
               }
               subtitle="Configured teaching channels"
               icon={<Laptop className="h-5 w-5" />}
+              to={data?.accountStatus === 'APPROVED' ? '/trainer/offerings' : '/trainer/profile'}
             />
             <StatCard
               title="Active Offerings"
               value={data?.activeOfferingsCount ?? 0}
-              subtitle="Published courses & batches"
+              subtitle="Courses & batch formats"
               icon={<BookOpen className="h-5 w-5" />}
+              to={data?.accountStatus === 'APPROVED' ? '/trainer/offerings' : '/trainer/profile'}
             />
             <StatCard
-              title="Schedule Rules"
+              title="Weekly Schedule Rules"
               value={data?.activeRulesCount ?? 0}
-              subtitle="Active weekly teaching windows"
+              subtitle="Active weekly teaching hours"
               icon={<Clock className="h-5 w-5" />}
+              to={data?.accountStatus === 'APPROVED' ? '/trainer/availability' : '/trainer/profile'}
             />
             <StatCard
-              title="Bookable Slots"
+              title="Open Bookable Slots"
               value={data?.upcomingSlotsCount ?? 0}
               subtitle="Upcoming available sessions"
               icon={<Calendar className="h-5 w-5" />}
+              to={data?.accountStatus === 'APPROVED' ? '/trainer/availability' : '/trainer/profile'}
             />
           </div>
 

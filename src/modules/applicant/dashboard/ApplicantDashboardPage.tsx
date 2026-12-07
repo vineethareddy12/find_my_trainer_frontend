@@ -88,28 +88,32 @@ export const ApplicantDashboardPage: React.FC = () => {
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
-              title="Account Type"
-              value={profile?.applicantType === 'CORPORATE' ? 'Corporate' : 'Student'}
-              subtitle="Registered applicant category"
+              title="Applicant Category"
+              value={profile?.applicantType === 'CORPORATE' ? 'Corporate' : 'Individual'}
+              subtitle="Click to update profile category"
               icon={<UserCheck className="h-5 w-5" />}
+              to="/applicant/profile"
             />
             <StatCard
               title="Organization"
-              value={profile?.organizationName || 'Individual Learner'}
-              subtitle="Company or institution"
+              value={profile?.organizationName || 'Personal Account'}
+              subtitle="Company or institution (in Profile)"
               icon={<Building2 className="h-5 w-5" />}
+              to="/applicant/profile"
             />
             <StatCard
               title="Location"
               value={profile?.city || 'Not specified'}
               subtitle={profile?.preferredMode ? `Preferred: ${profile.preferredMode}` : 'Set in My Profile'}
               icon={<MapPin className="h-5 w-5" />}
+              to="/applicant/profile"
             />
             <StatCard
-              title="Active Requests"
+              title="Booking Requests"
               value={String(recentBookings?.meta.total ?? 0)}
               subtitle={`Profile readiness: ${profile?.profileCompletionPct ?? 0}%`}
               icon={<CalendarCheck className="h-5 w-5" />}
+              to="/applicant/bookings"
             />
           </div>
 

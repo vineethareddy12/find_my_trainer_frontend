@@ -5,7 +5,13 @@ import { ArrowLeft } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
-import { Button, Input, LoadingSkeleton, PageHeader } from '../../shared/components';
+import {
+  ActiveSessionsCard,
+  Button,
+  Input,
+  LoadingSkeleton,
+  PageHeader,
+} from '../../shared/components';
 import { useToastStore } from '../../shared/components/ToastNotification';
 import { apiClient, getApiErrorMessage } from '../../shared/services/apiClient';
 import { useAuthStore } from '../../shared/stores/authStore';
@@ -173,6 +179,8 @@ export const AccountSettingsPage: React.FC = () => {
               Update Password &amp; Sign Out
             </Button>
           </form>
+
+          <ActiveSessionsCard className="lg:col-span-2" />
         </div>
       )}
     </div>

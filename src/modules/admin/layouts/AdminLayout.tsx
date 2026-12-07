@@ -20,21 +20,22 @@ import { useDebounce } from '../../../shared/hooks/useDebounce';
 import { PortalShell } from '../../../shared/layouts/PortalShell';
 import { NavItem } from '../../../shared/layouts/Sidebar';
 import { apiClient } from '../../../shared/services/apiClient';
+import { useAuthStore } from '../../../shared/stores/authStore';
 import { ApiSuccessResponse } from '../../../shared/types/api.types';
 
 const ADMIN_NAV_ITEMS: NavItem[] = [
-  { label: 'Dashboard', to: '/admin/dashboard', icon: <LayoutDashboard className="h-4 w-4" />, section: 'Overview' },
-  { label: 'Trainer Management', to: '/admin/trainers', icon: <GraduationCap className="h-4 w-4" />, section: 'Operations' },
-  { label: 'Training Management', to: '/admin/training', icon: <BookOpen className="h-4 w-4" />, section: 'Operations' },
-  { label: 'Availability Management', to: '/admin/availability', icon: <Calendar className="h-4 w-4" />, section: 'Operations' },
-  { label: 'Bookings Management', to: '/admin/bookings', icon: <CalendarCheck className="h-4 w-4" />, section: 'Operations' },
-  { label: 'Corporate Training', to: '/admin/corporate', icon: <Building2 className="h-4 w-4" />, section: 'Operations' },
-  { label: 'Applicants', to: '/admin/applicants', icon: <Users className="h-4 w-4" />, section: 'Operations' },
-  { label: 'Reviews Moderation', to: '/admin/reviews', icon: <Star className="h-4 w-4" />, section: 'Operations' },
-  { label: 'Reports & Analytics', to: '/admin/reports', icon: <BarChart3 className="h-4 w-4" />, section: 'Operations' },
-  { label: 'Skills & Categories', to: '/admin/skills', icon: <Layers className="h-4 w-4" />, section: 'Catalog' },
+  { label: 'Dashboard', to: '/admin/dashboard', icon: <LayoutDashboard className="h-4 w-4" />, section: 'Overview', permission: 'admin.dashboard.view' },
+  { label: 'Trainer Management', to: '/admin/trainers', icon: <GraduationCap className="h-4 w-4" />, section: 'Operations', permission: 'admin.trainers.view' },
+  { label: 'Training Management', to: '/admin/training', icon: <BookOpen className="h-4 w-4" />, section: 'Operations', permission: 'admin.training.manage' },
+  { label: 'Availability Management', to: '/admin/availability', icon: <Calendar className="h-4 w-4" />, section: 'Operations', permission: 'admin.availability.manage' },
+  { label: 'Bookings Management', to: '/admin/bookings', icon: <CalendarCheck className="h-4 w-4" />, section: 'Operations', permission: 'admin.bookings.view' },
+  { label: 'Corporate Training', to: '/admin/corporate', icon: <Building2 className="h-4 w-4" />, section: 'Operations', permission: 'admin.corporate.manage' },
+  { label: 'Applicants', to: '/admin/applicants', icon: <Users className="h-4 w-4" />, section: 'Operations', permission: 'admin.applicants.manage' },
+  { label: 'Reviews Moderation', to: '/admin/reviews', icon: <Star className="h-4 w-4" />, section: 'Operations', permission: 'admin.reviews.moderate' },
+  { label: 'Reports & Analytics', to: '/admin/reports', icon: <BarChart3 className="h-4 w-4" />, section: 'Operations', permission: 'admin.reports.view' },
+  { label: 'Skills & Categories', to: '/admin/skills', icon: <Layers className="h-4 w-4" />, section: 'Catalog', permission: 'admin.skills.manage' },
   { label: 'Notifications', to: '/admin/notifications', icon: <Bell className="h-4 w-4" />, section: 'Governance' },
-  { label: 'Settings & RBAC', to: '/admin/settings', icon: <Settings className="h-4 w-4" />, section: 'Governance' },
+  { label: 'Settings & RBAC', to: '/admin/settings', icon: <Settings className="h-4 w-4" />, section: 'Governance', permission: 'admin.settings.manage' },
 ];
 
 interface QuickTrainer {
@@ -64,11 +65,20 @@ interface QuickRule {
 }
 
 export const AdminLayout: React.FC = () => {
+  const user = useAuthStore((s) => s.user);
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
   const debouncedSearch = useDebounce(search.trim(), 250);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+
+  const canViewTrainers = !user || user.permissions.includes('admin.trainers.view');
+  const canManageTraining = !user || user.permissions.includes('admin.training.manage');
+  const canManageAvailability = !user || user.permissions.includes('admin.availability.manage');
+
+  const visibleNavItems = ADMIN_NAV_ITEMS.filter(
+    (item) => !item.permission || !user || user.permissions.includes(item.permission),
+  );
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -82,19 +92,27 @@ export const AdminLayout: React.FC = () => {
 
   const quickQuery = useQuery({
     queryKey: ['admin', 'quick-search', debouncedSearch],
-    enabled: debouncedSearch.length >= 2,
+    enabled:
+      debouncedSearch.length >= 2 &&
+      (canViewTrainers || canManageTraining || canManageAvailability),
     staleTime: 10_000,
     queryFn: async () => {
       const [trainersRes, offeringsRes, rulesRes] = await Promise.all([
-        apiClient.get<ApiSuccessResponse<QuickTrainer[]>>('/admin/trainers', {
-          params: { page: 1, limit: 4, search: debouncedSearch },
-        }),
-        apiClient.get<ApiSuccessResponse<QuickOffering[]>>('/admin/offerings', {
-          params: { page: 1, limit: 4, search: debouncedSearch },
-        }),
-        apiClient.get<ApiSuccessResponse<QuickRule[]>>('/admin/availability', {
-          params: { page: 1, limit: 4, search: debouncedSearch },
-        }),
+        canViewTrainers
+          ? apiClient.get<ApiSuccessResponse<QuickTrainer[]>>('/admin/trainers', {
+              params: { page: 1, limit: 4, search: debouncedSearch },
+            })
+          : Promise.resolve({ data: { data: [] as QuickTrainer[] } }),
+        canManageTraining
+          ? apiClient.get<ApiSuccessResponse<QuickOffering[]>>('/admin/offerings', {
+              params: { page: 1, limit: 4, search: debouncedSearch },
+            })
+          : Promise.resolve({ data: { data: [] as QuickOffering[] } }),
+        canManageAvailability
+          ? apiClient.get<ApiSuccessResponse<QuickRule[]>>('/admin/availability', {
+              params: { page: 1, limit: 4, search: debouncedSearch },
+            })
+          : Promise.resolve({ data: { data: [] as QuickRule[] } }),
       ]);
       return {
         trainers: trainersRes.data.data,
@@ -118,8 +136,8 @@ export const AdminLayout: React.FC = () => {
   return (
     <PortalShell
       portalLabel="Admin Control Center"
-      navItems={ADMIN_NAV_ITEMS}
-      settingsPath="/admin/settings"
+      navItems={visibleNavItems}
+      settingsPath="/admin/settings?tab=profile"
       notificationsPath="/admin/notifications"
       headerSearchSlot={
         <div ref={wrapperRef} className="relative w-full">

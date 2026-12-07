@@ -101,40 +101,46 @@ export const AdminDashboardPage: React.FC = () => {
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <StatCard
-              title="Trainers"
+              title="Registered Trainers"
               value={data?.totalTrainers ?? 0}
-              subtitle={`${data?.publishedTrainers ?? 0} published • ${data?.pendingTrainerApprovals ?? 0} pending approval`}
+              subtitle={`${data?.publishedTrainers ?? 0} published • ${data?.pendingTrainerApprovals ?? 0} awaiting approval`}
               icon={<GraduationCap className="h-5 w-5" />}
+              to="/admin/trainers"
             />
             <StatCard
-              title="Pending Demo Reviews"
+              title="Pending Demo Videos"
               value={data?.pendingDemoReviews ?? 0}
-              subtitle="Skill demo videos awaiting review"
+              subtitle="Click to review submitted teaching clips"
               icon={<Video className="h-5 w-5" />}
+              to="/admin/trainers"
             />
             <StatCard
-              title="Active Offerings"
+              title="Active Course Offerings"
               value={data?.activeOfferingsCount ?? 0}
-              subtitle="Published courses & batch formats"
+              subtitle="Courses & batch formats across trainers"
               icon={<BookOpen className="h-5 w-5" />}
+              to="/admin/training"
             />
             <StatCard
-              title="Bookable Slots"
+              title="Upcoming Open Slots"
               value={data?.bookableSlotsCount ?? 0}
               subtitle={`${data?.activeSchedulesCount ?? 0} active weekly schedule rules`}
               icon={<Calendar className="h-5 w-5" />}
+              to="/admin/availability"
             />
             <StatCard
-              title="Total Users"
+              title="Platform Accounts"
               value={data?.totalUsers ?? 0}
-              subtitle={`${data?.activeUsers ?? 0} active • ${data?.totalApplicants ?? 0} applicants`}
+              subtitle={`${data?.activeUsers ?? 0} verified active • ${data?.totalApplicants ?? 0} applicants`}
               icon={<Users className="h-5 w-5" />}
+              to="/admin/settings?tab=users"
             />
             <StatCard
-              title="Audit Trail Entries"
+              title="Audit Trail Events"
               value={data?.recentAuditCount ?? 0}
-              subtitle="Recorded governance actions"
+              subtitle="Recorded governance & RBAC actions"
               icon={<ClipboardList className="h-5 w-5" />}
+              to="/admin/settings?tab=audit"
             />
           </div>
 

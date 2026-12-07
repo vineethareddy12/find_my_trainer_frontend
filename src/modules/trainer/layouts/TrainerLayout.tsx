@@ -19,6 +19,7 @@ import { Button } from '../../../shared/components';
 import { PortalShell } from '../../../shared/layouts/PortalShell';
 import { NavItem } from '../../../shared/layouts/Sidebar';
 import { apiClient } from '../../../shared/services/apiClient';
+import { useAuthStore } from '../../../shared/stores/authStore';
 import { ApiSuccessResponse } from '../../../shared/types/api.types';
 
 const LOCKED_BEFORE_APPROVAL_PATHS = [
@@ -33,9 +34,12 @@ const LOCKED_BEFORE_APPROVAL_PATHS = [
 
 export const TrainerLayout: React.FC = () => {
   const { pathname } = useLocation();
+  const user = useAuthStore((s) => s.user);
+  const canViewDashboard = !user || user.permissions.includes('trainer.dashboard.view');
 
   const summaryQuery = useQuery({
     queryKey: ['trainer', 'dashboard'],
+    enabled: canViewDashboard,
     refetchInterval: 10000,
     queryFn: async () => {
       const res = await apiClient.get<
@@ -51,18 +55,18 @@ export const TrainerLayout: React.FC = () => {
   const lockedReason = 'Complete your profile first — unlocks once Admin approves your account';
 
   const navItems: NavItem[] = [
-    { label: 'Dashboard', to: '/trainer/dashboard', icon: <LayoutDashboard className="h-4 w-4" />, section: 'Overview' },
-    { label: 'My Profile', to: '/trainer/profile', icon: <UserCircle className="h-4 w-4" />, section: 'Onboarding' },
-    { label: 'My Skills', to: '/trainer/skills', icon: <Award className="h-4 w-4" />, section: 'Onboarding', disabled: isAccountLocked, lockedReason },
-    { label: 'Demo Videos', to: '/trainer/demos', icon: <Video className="h-4 w-4" />, section: 'Onboarding', disabled: isAccountLocked, lockedReason },
-    { label: 'Training Offerings', to: '/trainer/offerings', icon: <BookOpen className="h-4 w-4" />, section: 'Offerings & Schedule', disabled: isAccountLocked, lockedReason },
-    { label: 'Availability', to: '/trainer/availability', icon: <Calendar className="h-4 w-4" />, section: 'Offerings & Schedule', disabled: isAccountLocked, lockedReason },
-    { label: 'Booking Requests', to: '/trainer/bookings', icon: <ClipboardList className="h-4 w-4" />, section: 'Bookings', disabled: isAccountLocked, lockedReason },
-    { label: 'My Sessions', to: '/trainer/sessions', icon: <CalendarCheck className="h-4 w-4" />, section: 'Bookings', disabled: isAccountLocked, lockedReason },
-    { label: 'Corporate Inquiries', to: '/trainer/corporate-inquiries', icon: <Building2 className="h-4 w-4" />, section: 'Bookings', disabled: isAccountLocked, lockedReason },
+    { label: 'Dashboard', to: '/trainer/dashboard', icon: <LayoutDashboard className="h-4 w-4" />, section: 'Overview', permission: 'trainer.dashboard.view' },
+    { label: 'My Profile', to: '/trainer/profile', icon: <UserCircle className="h-4 w-4" />, section: 'Onboarding', permission: 'trainer.profile.view' },
+    { label: 'My Skills', to: '/trainer/skills', icon: <Award className="h-4 w-4" />, section: 'Onboarding', permission: 'trainer.skills.manage', disabled: isAccountLocked, lockedReason },
+    { label: 'Demo Videos', to: '/trainer/demos', icon: <Video className="h-4 w-4" />, section: 'Onboarding', permission: 'trainer.demos.manage', disabled: isAccountLocked, lockedReason },
+    { label: 'Training Offerings', to: '/trainer/offerings', icon: <BookOpen className="h-4 w-4" />, section: 'Offerings & Schedule', permission: 'trainer.offerings.manage', disabled: isAccountLocked, lockedReason },
+    { label: 'Availability', to: '/trainer/availability', icon: <Calendar className="h-4 w-4" />, section: 'Offerings & Schedule', permission: 'trainer.availability.manage', disabled: isAccountLocked, lockedReason },
+    { label: 'Booking Requests', to: '/trainer/bookings', icon: <ClipboardList className="h-4 w-4" />, section: 'Bookings', permission: 'trainer.bookings.view', disabled: isAccountLocked, lockedReason },
+    { label: 'My Sessions', to: '/trainer/sessions', icon: <CalendarCheck className="h-4 w-4" />, section: 'Bookings', permission: 'trainer.sessions.view', disabled: isAccountLocked, lockedReason },
+    { label: 'Corporate Inquiries', to: '/trainer/corporate-inquiries', icon: <Building2 className="h-4 w-4" />, section: 'Bookings', permission: 'trainer.bookings.view', disabled: isAccountLocked, lockedReason },
     { label: 'Notifications', to: '/trainer/notifications', icon: <Bell className="h-4 w-4" />, section: 'Account' },
     { label: 'Account Settings', to: '/trainer/settings', icon: <Settings className="h-4 w-4" />, section: 'Account' },
-  ];
+  ].filter((item) => !item.permission || !user || user.permissions.includes(item.permission));
 
   const isAccessingLockedRoute =
     isAccountLocked && LOCKED_BEFORE_APPROVAL_PATHS.some((p) => pathname.startsWith(p));

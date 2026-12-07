@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Eye, Layers, RotateCcw, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { BookOpen, Eye, Layers, Plus, RotateCcw, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Badge,
@@ -52,17 +52,34 @@ interface AdminOfferingRow {
   openBatchesCount: number;
 }
 
+interface BatchPresetEntry {
+  label?: string;
+  min: number;
+  max: number;
+  editable: boolean;
+}
+
 interface TrainingConfigPayload {
-  supportedModes: Array<'ONLINE' | 'OFFLINE'>;
+  supportedModes: string[];
   defaultPlatforms: string[];
   defaultTimeZone: string;
   supportedCurrencies: string[];
   minOfferingPrice: number;
-  batchPresets: Record<
-    'ONE_TO_ONE' | 'SMALL_BATCH' | 'GROUP' | 'CORPORATE',
-    { min: number; max: number; editable: boolean }
-  >;
+  batchPresets: Record<string, BatchPresetEntry>;
   pricingNote: string;
+}
+
+function toPresetKey(label: string): string {
+  return label
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+function formatPresetTitle(key: string, preset?: BatchPresetEntry): string {
+  if (preset?.label && preset.label.trim()) return preset.label.trim();
+  return key.replace(/_/g, ' ');
 }
 
 interface CategorySummary {
@@ -80,9 +97,12 @@ interface CategorySummary {
 export const AdminTrainingPage: React.FC = () => {
   const queryClient = useQueryClient();
   const showToast = useToastStore((s) => s.showToast);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState('offerings');
+  const VALID_TABS = new Set(['offerings', 'categories', 'modes', 'capacities', 'pricing']);
+  const tabParam = searchParams.get('tab');
+  const activeTab = tabParam && VALID_TABS.has(tabParam) ? tabParam : 'offerings';
+
   const [search, setSearch] = useState(() => searchParams.get('search') || '');
   const [modeFilter, setModeFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -94,7 +114,6 @@ export const AdminTrainingPage: React.FC = () => {
     const q = searchParams.get('search');
     if (q !== null) {
       setSearch(q);
-      setActiveTab('offerings');
       setPage(1);
     }
   }, [searchParams]);
@@ -149,11 +168,27 @@ export const AdminTrainingPage: React.FC = () => {
   });
 
   const [configDraft, setConfigDraft] = useState<TrainingConfigPayload | null>(null);
+  const [isConfigDirty, setIsConfigDirty] = useState(false);
+  const [newModeInput, setNewModeInput] = useState('');
+  const [newPlatformInput, setNewPlatformInput] = useState('');
+  const [newCurrencyInput, setNewCurrencyInput] = useState('');
+  const [newPresetName, setNewPresetName] = useState('');
+  const [newPresetMin, setNewPresetMin] = useState('1');
+  const [newPresetMax, setNewPresetMax] = useState('10');
+  const [newPresetEditable, setNewPresetEditable] = useState(true);
+
   useEffect(() => {
-    if (configQuery.data?.config && !configDraft) {
+    if (configQuery.data?.config && !isConfigDirty) {
       setConfigDraft(configQuery.data.config);
     }
-  }, [configQuery.data, configDraft]);
+  }, [configQuery.data, isConfigDirty]);
+
+  const updateConfigDraft = (
+    updater: (prev: TrainingConfigPayload) => TrainingConfigPayload,
+  ) => {
+    setIsConfigDirty(true);
+    setConfigDraft((prev) => (prev ? updater(prev) : prev));
+  };
 
   const complianceMutation = useMutation({
     mutationFn: ({ id, isActive, notes }: { id: string; isActive: boolean; notes?: string | null }) =>
@@ -191,16 +226,96 @@ export const AdminTrainingPage: React.FC = () => {
   });
 
   const saveConfigMutation = useMutation({
-    mutationFn: (payload: TrainingConfigPayload) => apiClient.put('/admin/training-config', payload),
-    onSuccess: async () => {
+    mutationFn: (payload: TrainingConfigPayload) =>
+      apiClient.put<
+        ApiSuccessResponse<{ config: TrainingConfigPayload; categoriesSummary: CategorySummary[] }>
+      >('/admin/training-config', payload),
+    onSuccess: async (res) => {
+      if (res.data?.data?.config) {
+        setConfigDraft(res.data.data.config);
+      }
+      setIsConfigDirty(false);
       showToast('Platform training configuration updated', 'success');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['admin', 'training-config'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] }),
         queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] }),
       ]);
     },
     onError: (err) => showToast(getApiErrorMessage(err), 'error'),
   });
+
+  const handleAddCustomMode = () => {
+    const cleaned = newModeInput.trim().toUpperCase().replace(/\s+/g, '_');
+    if (!cleaned || !configDraft) return;
+    if (configDraft.supportedModes.some((m) => m.toUpperCase() === cleaned)) {
+      showToast(`${cleaned} is already added`, 'warning');
+      return;
+    }
+    updateConfigDraft((prev) => ({
+      ...prev,
+      supportedModes: [...prev.supportedModes, cleaned],
+    }));
+    setNewModeInput('');
+  };
+
+  const handleAddCustomPlatform = () => {
+    const cleaned = newPlatformInput.trim();
+    if (!cleaned || !configDraft) return;
+    if (configDraft.defaultPlatforms.some((p) => p.toLowerCase() === cleaned.toLowerCase())) {
+      showToast(`${cleaned} is already added`, 'warning');
+      return;
+    }
+    updateConfigDraft((prev) => ({
+      ...prev,
+      defaultPlatforms: [...prev.defaultPlatforms, cleaned],
+    }));
+    setNewPlatformInput('');
+  };
+
+  const handleAddCustomCurrency = () => {
+    const cleaned = newCurrencyInput.trim().toUpperCase();
+    if (cleaned.length < 2 || !configDraft) {
+      showToast('Enter a valid 3-letter currency code (e.g., INR, USD, AED)', 'warning');
+      return;
+    }
+    if (configDraft.supportedCurrencies.some((c) => c.toUpperCase() === cleaned)) {
+      showToast(`${cleaned} is already added`, 'warning');
+      return;
+    }
+    updateConfigDraft((prev) => ({
+      ...prev,
+      supportedCurrencies: [...prev.supportedCurrencies, cleaned],
+    }));
+    setNewCurrencyInput('');
+  };
+
+  const handleAddBatchPreset = () => {
+    if (!configDraft) return;
+    const label = newPresetName.trim();
+    const key = toPresetKey(label);
+    if (!label || !key) {
+      showToast('Please enter a format name (e.g., Bootcamp, Small Batch, 1-on-1)', 'warning');
+      return;
+    }
+    if (configDraft.batchPresets[key]) {
+      showToast(`Format "${label}" already exists`, 'warning');
+      return;
+    }
+    const min = Math.max(1, Number(newPresetMin) || 1);
+    const max = Math.max(min, Number(newPresetMax) || min);
+    updateConfigDraft((prev) => ({
+      ...prev,
+      batchPresets: {
+        ...prev.batchPresets,
+        [key]: { label, min, max, editable: newPresetEditable },
+      },
+    }));
+    setNewPresetName('');
+    setNewPresetMin('1');
+    setNewPresetMax('10');
+    setNewPresetEditable(true);
+  };
 
   const offeringColumns: DataTableColumn<AdminOfferingRow>[] = [
     {
@@ -313,12 +428,15 @@ export const AdminTrainingPage: React.FC = () => {
 
       <Tabs
         value={activeTab}
-        onChange={setActiveTab}
+        onChange={(next) => {
+          setPage(1);
+          setSearchParams(next === 'offerings' ? {} : { tab: next });
+        }}
         items={[
           { label: 'Training Offerings', value: 'offerings', count: offeringsQuery.data?.meta.total },
           { label: 'Course Categories', value: 'categories' },
           { label: 'Training Modes', value: 'modes' },
-          { label: 'Individual / Batch / Corporate', value: 'capacities' },
+          { label: 'Formats & Batch Sizes', value: 'capacities' },
           { label: 'Pricing Configuration', value: 'pricing' },
         ]}
       />
@@ -489,99 +607,262 @@ export const AdminTrainingPage: React.FC = () => {
           ) : (
             <div className="rounded-card border border-brand-border bg-white p-5 space-y-5">
               {activeTab === 'modes' && (
-                <div className="space-y-4">
-                  <div className="flex items-center gap-2 text-brand-primary font-semibold text-base">
-                    <BookOpen className="h-4 w-4" />
-                    <span>Platform Training Modes Configuration</span>
+                <div className="space-y-5">
+                  <div>
+                    <div className="flex items-center gap-2 text-brand-primary font-semibold text-base">
+                      <BookOpen className="h-4 w-4" />
+                      <span>Platform Training Modes Configuration</span>
+                    </div>
+                    <p className="text-xs text-brand-muted mt-1">
+                      Manually add, assign, or remove delivery modes and online meeting tools for
+                      your marketplace. Nothing is pre-seeded unless you add and save it here.
+                    </p>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+                    <div className="rounded-control border border-brand-border bg-brand-light/25 p-4 space-y-3 flex flex-col justify-between">
+                      <MultiSelect
+                        label="Assigned Delivery Modes"
+                        creatable
+                        placeholder="Add custom modes below or type here..."
+                        options={configDraft.supportedModes.map((m) => ({
+                          label: m.replace(/_/g, ' '),
+                          value: m,
+                        }))}
+                        value={configDraft.supportedModes}
+                        onChange={(vals) =>
+                          updateConfigDraft((prev) => ({
+                            ...prev,
+                            supportedModes: vals.map((v) => v.trim().toUpperCase().replace(/\s+/g, '_')),
+                          }))
+                        }
+                        helperText={
+                          configDraft.supportedModes.length === 0
+                            ? 'No delivery modes assigned yet. Add modes using the box below.'
+                            : `${configDraft.supportedModes.length} delivery mode(s) enabled`
+                        }
+                      />
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <Input
+                          placeholder="Add mode (e.g., Online, Offline, Hybrid)"
+                          value={newModeInput}
+                          onChange={(e) => setNewModeInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddCustomMode();
+                            }
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          icon={<Plus className="h-4 w-4" />}
+                          onClick={handleAddCustomMode}
+                          className="shrink-0"
+                        >
+                          Add Mode
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="rounded-control border border-brand-border bg-brand-light/25 p-4 space-y-3">
+                      <Select
+                        label="Default Platform Time Zone"
+                        options={[
+                          { label: 'Asia/Kolkata (IST)', value: 'Asia/Kolkata' },
+                          { label: 'UTC', value: 'UTC' },
+                          { label: 'America/New_York (EST)', value: 'America/New_York' },
+                          { label: 'Europe/London (GMT/BST)', value: 'Europe/London' },
+                          { label: 'Asia/Singapore (SGT)', value: 'Asia/Singapore' },
+                          { label: 'Asia/Dubai (GST)', value: 'Asia/Dubai' },
+                        ]}
+                        value={configDraft.defaultTimeZone}
+                        onChange={(e) =>
+                          updateConfigDraft((prev) => ({
+                            ...prev,
+                            defaultTimeZone: e.target.value,
+                          }))
+                        }
+                      />
+                      <p className="text-xs text-brand-muted">
+                        Used as the default timezone when trainers set weekly schedules and learners
+                        view session times.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-control border border-brand-border bg-brand-light/25 p-4 space-y-3">
                     <MultiSelect
-                      label="Enabled Delivery Modes"
-                      options={[
-                        { label: 'Online', value: 'ONLINE' },
-                        { label: 'Offline / Classroom', value: 'OFFLINE' },
-                      ]}
-                      value={configDraft.supportedModes}
+                      label="Assigned Online Meeting Platforms"
+                      creatable
+                      placeholder="Type a platform below and click Add Platform..."
+                      options={configDraft.defaultPlatforms.map((p) => ({ label: p, value: p }))}
+                      value={configDraft.defaultPlatforms}
                       onChange={(vals) =>
-                        setConfigDraft((prev) =>
-                          prev
-                            ? { ...prev, supportedModes: vals as Array<'ONLINE' | 'OFFLINE'> }
-                            : prev,
-                        )
+                        updateConfigDraft((prev) => ({ ...prev, defaultPlatforms: vals }))
+                      }
+                      helperText={
+                        configDraft.defaultPlatforms.length === 0
+                          ? 'No meeting platforms assigned yet. Type a platform name and click Add Platform.'
+                          : `${configDraft.defaultPlatforms.length} platform(s) assigned`
                       }
                     />
-                    <Select
-                      label="Default Platform Time Zone"
-                      options={[
-                        { label: 'Asia/Kolkata (IST)', value: 'Asia/Kolkata' },
-                        { label: 'UTC', value: 'UTC' },
-                        { label: 'America/New_York', value: 'America/New_York' },
-                        { label: 'Europe/London', value: 'Europe/London' },
-                      ]}
-                      value={configDraft.defaultTimeZone}
-                      onChange={(e) =>
-                        setConfigDraft((prev) =>
-                          prev ? { ...prev, defaultTimeZone: e.target.value } : prev,
-                        )
-                      }
-                    />
+                    <div className="flex flex-col sm:flex-row gap-2 max-w-xl">
+                      <Input
+                        placeholder="Add custom meeting platform (e.g., Zoho Meeting)"
+                        value={newPlatformInput}
+                        onChange={(e) => setNewPlatformInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddCustomPlatform();
+                          }
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        icon={<Plus className="h-4 w-4" />}
+                        onClick={handleAddCustomPlatform}
+                        className="shrink-0"
+                      >
+                        Add Platform
+                      </Button>
+                    </div>
                   </div>
-                  <MultiSelect
-                    label="Recommended Online Meeting Platforms"
-                    options={[
-                      { label: 'Zoom', value: 'Zoom' },
-                      { label: 'Google Meet', value: 'Google Meet' },
-                      { label: 'MS Teams', value: 'MS Teams' },
-                      { label: 'Webex', value: 'Webex' },
-                    ]}
-                    value={configDraft.defaultPlatforms}
-                    onChange={(vals) =>
-                      setConfigDraft((prev) => (prev ? { ...prev, defaultPlatforms: vals } : prev))
-                    }
-                  />
                 </div>
               )}
 
               {activeTab === 'capacities' && (
-                <div className="space-y-4">
+                <div className="space-y-5">
                   <div>
                     <h2 className="text-base font-semibold text-brand-text">
-                      Individual / Batch / Corporate Capacity Policies
+                      Training Formats &amp; Batch Capacity Policies
                     </h2>
-                    <p className="text-xs text-brand-muted">
-                      Control recommended capacities and whether trainers may customize ONE_TO_ONE above 1 seat.
+                    <p className="text-xs text-brand-muted mt-0.5">
+                      Manually add any training size or format (such as 1-on-1, Small Batch,
+                      Weekend Bootcamp, Group, or Corporate Cohort), adjust min/max seats, or remove
+                      formats you do not offer.
                     </p>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {(['ONE_TO_ONE', 'SMALL_BATCH', 'GROUP', 'CORPORATE'] as const).map((key) => {
-                      const preset = configDraft.batchPresets[key];
-                      return (
+
+                  {/* Manual Add Format / Batch Size Card */}
+                  <div className="rounded-card border border-dashed border-brand-primary/40 bg-[#FBF6F6] p-4 space-y-3">
+                    <p className="text-xs font-bold uppercase tracking-wider text-brand-primary">
+                      Add New Training Format / Batch Size
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                      <div className="lg:col-span-2">
+                        <Input
+                          label="Format Name"
+                          placeholder="e.g., 1-on-1, Small Batch, Bootcamp, Corporate"
+                          value={newPresetName}
+                          onChange={(e) => setNewPresetName(e.target.value)}
+                        />
+                      </div>
+                      <Input
+                        label="Min Seats"
+                        type="number"
+                        min={1}
+                        value={newPresetMin}
+                        onChange={(e) => setNewPresetMin(e.target.value)}
+                      />
+                      <Input
+                        label="Max Seats"
+                        type="number"
+                        min={1}
+                        value={newPresetMax}
+                        onChange={(e) => setNewPresetMax(e.target.value)}
+                      />
+                      <Button
+                        type="button"
+                        icon={<Plus className="h-4 w-4" />}
+                        onClick={handleAddBatchPreset}
+                        fullWidth
+                      >
+                        Add Size Format
+                      </Button>
+                    </div>
+                    <Switch
+                      label="Allow Trainers to Customize Seat Limits for This Format"
+                      checked={newPresetEditable}
+                      onChange={setNewPresetEditable}
+                    />
+                  </div>
+
+                  {Object.keys(configDraft.batchPresets).length === 0 ? (
+                    <div className="rounded-control border border-brand-border bg-brand-light/30 p-6 text-center space-y-1">
+                      <p className="text-sm font-medium text-brand-text">
+                        No training formats or batch sizes configured yet
+                      </p>
+                      <p className="text-xs text-brand-muted">
+                        Use &ldquo;Add New Training Format / Batch Size&rdquo; above to add the
+                        exact batch sizes you want trainers to offer, then click Save Platform
+                        Configuration.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {Object.entries(configDraft.batchPresets).map(([key, preset]) => (
                         <div
                           key={key}
                           className="rounded-control border border-brand-border bg-brand-light/40 p-4 space-y-3"
                         >
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold text-sm text-brand-primary">
-                              {key.replace(/_/g, ' ')}
-                            </span>
-                            <Switch
-                              label="Allow Custom Size"
-                              checked={preset.editable}
-                              onChange={(val) =>
-                                setConfigDraft((prev) =>
-                                  prev
-                                    ? {
-                                        ...prev,
-                                        batchPresets: {
-                                          ...prev.batchPresets,
-                                          [key]: { ...prev.batchPresets[key], editable: val },
-                                        },
-                                      }
-                                    : prev,
-                                )
-                              }
-                            />
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="font-semibold text-sm text-brand-primary">
+                                {formatPresetTitle(key, preset)}
+                              </span>
+                              <p className="text-[11px] font-mono text-brand-muted">{key}</p>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <Switch
+                                label="Allow Custom Size"
+                                checked={preset.editable}
+                                onChange={(val) =>
+                                  updateConfigDraft((prev) => ({
+                                    ...prev,
+                                    batchPresets: {
+                                      ...prev.batchPresets,
+                                      [key]: { ...prev.batchPresets[key], editable: val },
+                                    },
+                                  }))
+                                }
+                              />
+                              <button
+                                type="button"
+                                aria-label={`Remove ${key}`}
+                                title="Remove this batch format"
+                                onClick={() =>
+                                  updateConfigDraft((prev) => {
+                                    const nextPresets = { ...prev.batchPresets };
+                                    delete nextPresets[key];
+                                    return { ...prev, batchPresets: nextPresets };
+                                  })
+                                }
+                                className="p-2 rounded-control text-[#B91C1C] hover:bg-red-50 transition-colors"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
                           </div>
+                          <Input
+                            label="Display Label"
+                            value={preset.label ?? formatPresetTitle(key, preset)}
+                            onChange={(e) =>
+                              updateConfigDraft((prev) => ({
+                                ...prev,
+                                batchPresets: {
+                                  ...prev.batchPresets,
+                                  [key]: {
+                                    ...prev.batchPresets[key],
+                                    label: e.target.value,
+                                  },
+                                },
+                              }))
+                            }
+                          />
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <Input
                               label="Min Seats"
@@ -589,49 +870,44 @@ export const AdminTrainingPage: React.FC = () => {
                               min={1}
                               value={String(preset.min)}
                               onChange={(e) =>
-                                setConfigDraft((prev) =>
-                                  prev
-                                    ? {
-                                        ...prev,
-                                        batchPresets: {
-                                          ...prev.batchPresets,
-                                          [key]: {
-                                            ...prev.batchPresets[key],
-                                            min: Number(e.target.value || 1),
-                                          },
-                                        },
-                                      }
-                                    : prev,
-                                )
+                                updateConfigDraft((prev) => ({
+                                  ...prev,
+                                  batchPresets: {
+                                    ...prev.batchPresets,
+                                    [key]: {
+                                      ...prev.batchPresets[key],
+                                      min: Math.max(1, Number(e.target.value || 1)),
+                                    },
+                                  },
+                                }))
                               }
                             />
                             <Input
                               label="Max Seats"
                               type="number"
-                              min={1}
+                              min={preset.min}
                               value={String(preset.max)}
                               onChange={(e) =>
-                                setConfigDraft((prev) =>
-                                  prev
-                                    ? {
-                                        ...prev,
-                                        batchPresets: {
-                                          ...prev.batchPresets,
-                                          [key]: {
-                                            ...prev.batchPresets[key],
-                                            max: Number(e.target.value || 1),
-                                          },
-                                        },
-                                      }
-                                    : prev,
-                                )
+                                updateConfigDraft((prev) => ({
+                                  ...prev,
+                                  batchPresets: {
+                                    ...prev.batchPresets,
+                                    [key]: {
+                                      ...prev.batchPresets[key],
+                                      max: Math.max(
+                                        prev.batchPresets[key].min,
+                                        Number(e.target.value || prev.batchPresets[key].min),
+                                      ),
+                                    },
+                                  },
+                                }))
                               }
                             />
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -640,33 +916,54 @@ export const AdminTrainingPage: React.FC = () => {
                   <h2 className="text-base font-semibold text-brand-text">
                     Pricing &amp; Currency Guidelines
                   </h2>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <MultiSelect
-                      label="Supported Currencies"
-                      options={[
-                        { label: 'INR (₹)', value: 'INR' },
-                        { label: 'USD ($)', value: 'USD' },
-                        { label: 'EUR (€)', value: 'EUR' },
-                        { label: 'GBP (£)', value: 'GBP' },
-                      ]}
-                      value={configDraft.supportedCurrencies}
-                      onChange={(vals) =>
-                        setConfigDraft((prev) =>
-                          prev ? { ...prev, supportedCurrencies: vals } : prev,
-                        )
-                      }
-                    />
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                    <div className="space-y-2.5">
+                      <MultiSelect
+                        label="Supported Currencies"
+                        creatable
+                        placeholder="Add currency codes below (e.g., INR, USD)..."
+                        options={configDraft.supportedCurrencies.map((c) => ({ label: c, value: c }))}
+                        value={configDraft.supportedCurrencies}
+                        onChange={(vals) =>
+                          updateConfigDraft((prev) => ({
+                            ...prev,
+                            supportedCurrencies: vals.map((v) => v.trim().toUpperCase()),
+                          }))
+                        }
+                      />
+                      <div className="flex gap-2">
+                        <Input
+                          placeholder="Add currency (e.g., AED)"
+                          value={newCurrencyInput}
+                          onChange={(e) => setNewCurrencyInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddCustomCurrency();
+                            }
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          icon={<Plus className="h-4 w-4" />}
+                          onClick={handleAddCustomCurrency}
+                          className="shrink-0"
+                        >
+                          Add
+                        </Button>
+                      </div>
+                    </div>
                     <Input
                       label="Recommended Minimum Offering Price"
                       type="number"
                       min={0}
                       value={String(configDraft.minOfferingPrice)}
                       onChange={(e) =>
-                        setConfigDraft((prev) =>
-                          prev
-                            ? { ...prev, minOfferingPrice: Number(e.target.value || 0) }
-                            : prev,
-                        )
+                        updateConfigDraft((prev) => ({
+                          ...prev,
+                          minOfferingPrice: Number(e.target.value || 0),
+                        }))
                       }
                     />
                   </div>
@@ -674,21 +971,43 @@ export const AdminTrainingPage: React.FC = () => {
                     label="Platform Pricing Guideline Note"
                     value={configDraft.pricingNote}
                     onChange={(e) =>
-                      setConfigDraft((prev) =>
-                        prev ? { ...prev, pricingNote: e.target.value } : prev,
-                      )
+                      updateConfigDraft((prev) => ({ ...prev, pricingNote: e.target.value }))
                     }
                   />
                 </div>
               )}
 
-              <div className="flex justify-end border-t border-brand-border pt-4">
-                <Button
-                  loading={saveConfigMutation.isPending}
-                  onClick={() => configDraft && saveConfigMutation.mutate(configDraft)}
-                >
-                  Save Platform Configuration
-                </Button>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-brand-border pt-4">
+                <div>
+                  {isConfigDirty ? (
+                    <Badge variant="warning">
+                      Unsaved changes — click Save Platform Configuration to apply
+                    </Badge>
+                  ) : (
+                    <span className="text-xs text-brand-muted">
+                      All configuration changes are synced with the platform database.
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 justify-end">
+                  {isConfigDirty && configQuery.data?.config && (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setConfigDraft(configQuery.data.config);
+                        setIsConfigDirty(false);
+                      }}
+                    >
+                      Discard Changes
+                    </Button>
+                  )}
+                  <Button
+                    loading={saveConfigMutation.isPending}
+                    onClick={() => configDraft && saveConfigMutation.mutate(configDraft)}
+                  >
+                    Save Platform Configuration
+                  </Button>
+                </div>
               </div>
             </div>
           )}

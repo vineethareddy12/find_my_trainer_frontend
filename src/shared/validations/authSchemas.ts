@@ -24,8 +24,7 @@ export const registerFormSchema = z
     confirmPassword: z.string().min(1, 'Please confirm your password'),
     city: z.string().trim().optional(),
     primaryExpertise: z.string().trim().optional(),
-    applicantType: z.enum(['STUDENT', 'CORPORATE']).optional(),
-    organizationName: z.string().trim().optional(),
+    applicantType: z.enum(['INDIVIDUAL', 'CORPORATE']).optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match',

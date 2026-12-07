@@ -23,7 +23,7 @@ export const ApplicantProfilePage: React.FC = () => {
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [applicantType, setApplicantType] = useState<ApplicantType>('STUDENT');
+  const [applicantType, setApplicantType] = useState<ApplicantType>('INDIVIDUAL');
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
   const [country, setCountry] = useState('');
@@ -39,7 +39,7 @@ export const ApplicantProfilePage: React.FC = () => {
     if (!profile) return;
     setFullName(profile.fullName ?? '');
     setPhone(profile.phone ?? '');
-    setApplicantType(profile.applicantType ?? 'STUDENT');
+    setApplicantType(profile.applicantType ?? 'INDIVIDUAL');
     setCity(profile.city ?? '');
     setState(profile.state ?? '');
     setCountry(profile.country ?? '');
@@ -149,7 +149,7 @@ export const ApplicantProfilePage: React.FC = () => {
                 onChange={(e) => setApplicantType(e.target.value as ApplicantType)}
                 className="w-full h-11 px-3 text-sm rounded-[8px] border border-brand-border bg-white text-brand-text"
               >
-                <option value="STUDENT">Student / Individual Learner</option>
+                <option value="INDIVIDUAL">Individual Learner</option>
                 <option value="CORPORATE">Corporate / Organization</option>
               </select>
             </div>

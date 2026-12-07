@@ -26,6 +26,5 @@ export interface RegisterPayload {
   role: 'TRAINER' | 'APPLICANT';
   city?: string;
   primaryExpertise?: string;
-  applicantType?: 'STUDENT' | 'CORPORATE';
-  organizationName?: string;
+  applicantType?: 'INDIVIDUAL' | 'CORPORATE';
 }

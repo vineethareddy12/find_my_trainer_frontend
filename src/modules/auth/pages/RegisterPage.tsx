@@ -32,7 +32,7 @@ export const RegisterPage: React.FC = () => {
     resolver: zodResolver(registerFormSchema),
     defaultValues: {
       role: 'APPLICANT',
-      applicantType: 'STUDENT',
+      applicantType: 'INDIVIDUAL',
     },
   });
 
@@ -88,7 +88,7 @@ export const RegisterPage: React.FC = () => {
           value={selectedRole}
           onChange={(val) => setValue('role', val as 'APPLICANT' | 'TRAINER')}
           options={[
-            { label: 'Applicant (Student / Corporate)', value: 'APPLICANT' },
+            { label: 'Applicant (Individual / Corporate)', value: 'APPLICANT' },
             { label: 'Trainer', value: 'TRAINER' },
           ]}
         />
@@ -153,25 +153,16 @@ export const RegisterPage: React.FC = () => {
             {...register('primaryExpertise')}
           />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Select
-              label="Applicant Type"
-              value={applicantType || 'STUDENT'}
-              onChange={(e) => setValue('applicantType', e.target.value as 'STUDENT' | 'CORPORATE')}
-              options={[
-                { label: 'Individual Student', value: 'STUDENT' },
-                { label: 'Corporate Client', value: 'CORPORATE' },
-              ]}
-            />
-            {applicantType === 'CORPORATE' && (
-              <Input
-                label="Organization Name"
-                placeholder="Company Pvt Ltd"
-                error={errors.organizationName?.message}
-                {...register('organizationName')}
-              />
-            )}
-          </div>
+          <Select
+            label="Applicant Type"
+            required
+            value={applicantType || 'INDIVIDUAL'}
+            onChange={(e) => setValue('applicantType', e.target.value as 'INDIVIDUAL' | 'CORPORATE')}
+            options={[
+              { label: 'Individual', value: 'INDIVIDUAL' },
+              { label: 'Corporate', value: 'CORPORATE' },
+            ]}
+          />
         )}
 
         <Button type="submit" fullWidth loading={mutation.isPending}>

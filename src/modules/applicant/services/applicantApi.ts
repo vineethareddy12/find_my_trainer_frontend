@@ -1,7 +1,7 @@
 import { apiClient } from '../../../shared/services/apiClient';
 import { ApiSuccessResponse, PaginationMeta } from '../../../shared/types/api.types';
 
-export type ApplicantType = 'STUDENT' | 'CORPORATE';
+export type ApplicantType = 'INDIVIDUAL' | 'CORPORATE';
 export type UserStatus = 'ACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION';
 export type TrainingMode = 'ONLINE' | 'OFFLINE';
 

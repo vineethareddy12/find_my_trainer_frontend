@@ -70,83 +70,90 @@ export const PublicLayout: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label="Open menu"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
             className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-control border border-brand-border text-brand-text hover:bg-brand-light"
           >
             <Menu className="h-5 w-5" />
           </button>
         </div>
+      </header>
 
-        {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
-            <div className="fixed inset-0 bg-black/40" onClick={() => setMobileMenuOpen(false)} />
-            <div className="relative z-10 w-72 max-w-[85vw] bg-white h-full border-r border-brand-border flex flex-col p-4">
-              <div className="flex items-center justify-between pb-4 border-b border-brand-border">
-                <Logo to="/" compact />
-                <button
-                  type="button"
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label="Mobile navigation">
+          <div
+            className="fixed inset-0 bg-black/45"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 w-72 max-w-[85vw] bg-white h-full border-r border-brand-border shadow-xl flex flex-col p-4 overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-brand-border shrink-0">
+              <Logo to="/" compact />
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close navigation menu"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-control text-brand-muted hover:bg-brand-light"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <nav className="flex-1 py-4 flex flex-col gap-1">
+              {PUBLIC_LINKS.map((link) => (
+                <NavLink
+                  key={link.to}
+                  to={link.to}
+                  end={link.to === '/'}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-control text-brand-muted"
+                  className={({ isActive }) =>
+                    `min-h-[44px] px-3 flex items-center rounded-control text-sm font-medium ${
+                      isActive ? 'bg-brand-primary text-white' : 'text-brand-text hover:bg-brand-light'
+                    }`
+                  }
                 >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              <nav className="flex-1 py-4 flex flex-col gap-1">
-                {PUBLIC_LINKS.map((link) => (
-                  <NavLink
-                    key={link.to}
-                    to={link.to}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={({ isActive }) =>
-                      `min-h-[44px] px-3 flex items-center rounded-control text-sm font-medium ${
-                        isActive ? 'bg-brand-primary text-white' : 'text-brand-text hover:bg-brand-light'
-                      }`
-                    }
+                  {link.label}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="pt-4 border-t border-brand-border flex flex-col gap-2 shrink-0">
+              {user ? (
+                <Button
+                  fullWidth
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    navigate(portalPath);
+                  }}
+                >
+                  Go to Portal
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    variant="outline"
+                    fullWidth
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      navigate('/login');
+                    }}
                   >
-                    {link.label}
-                  </NavLink>
-                ))}
-              </nav>
-              <div className="pt-4 border-t border-brand-border flex flex-col gap-2">
-                {user ? (
+                    Login
+                  </Button>
                   <Button
                     fullWidth
                     onClick={() => {
                       setMobileMenuOpen(false);
-                      navigate(portalPath);
+                      navigate('/register');
                     }}
                   >
-                    Go to Portal
+                    Register
                   </Button>
-                ) : (
-                  <>
-                    <Button
-                      variant="outline"
-                      fullWidth
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        navigate('/login');
-                      }}
-                    >
-                      Login
-                    </Button>
-                    <Button
-                      fullWidth
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        navigate('/register');
-                      }}
-                    >
-                      Register
-                    </Button>
-                  </>
-                )}
-              </div>
+                </>
+              )}
             </div>
           </div>
-        )}
-      </header>
+        </div>
+      )}
 
       <main className="flex-1 min-w-0">
         <Outlet />

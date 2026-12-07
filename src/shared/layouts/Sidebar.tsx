@@ -8,6 +8,7 @@ export interface NavItem {
   to: string;
   icon: React.ReactNode;
   section?: string;
+  permission?: string;
   disabled?: boolean;
   lockedReason?: string;
 }
